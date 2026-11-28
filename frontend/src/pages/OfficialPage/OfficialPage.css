@@ -1,0 +1,15 @@
+.official-page {
+  display: grid;
+  gap: 12px;
+}
+.official-welcome {
+  padding: 4px 3px;
+}
+.official-welcome h1 {
+  font-size: 2rem;
+  margin-bottom: 3px;
+}
+.official-welcome p:not(.eyebrow) {
+  color: #68758a;
+  margin: 0;
+}
