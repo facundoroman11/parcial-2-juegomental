@@ -1,0 +1,19 @@
+.stat-card {
+  background: #f5f8fd;
+  border: 1px solid #e9eff7;
+  border-radius: 16px;
+  padding: 16px 10px;
+  text-align: center;
+  display: grid;
+  gap: 4px;
+}
+.stat-card b {
+  font:
+    800 1.5rem Manrope,
+    sans-serif;
+  color: #17479f;
+}
+.stat-card span {
+  font-size: 0.82rem;
+  color: #6b778b;
+}

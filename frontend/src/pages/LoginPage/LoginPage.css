@@ -1,0 +1,20 @@
+.login-page {
+  width: min(100% - 24px, 470px);
+  margin: 5vh auto;
+}
+.login-back {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: #365c9d;
+  text-decoration: none;
+  font-weight: 700;
+}
+.login-page h1 {
+  font-size: 2.2rem;
+}
+.login-switch {
+  color: #68758a;
+}
+.login-switch .button-link {
+  font-size: inherit;
+}

@@ -1,0 +1,93 @@
+.admin-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 2px 18px;
+}
+.admin-heading h2 {
+  font-size: 2rem;
+}
+.admin-heading > span {
+  color: #617087;
+  background: #e9eff8;
+  border-radius: 99px;
+  padding: 7px 12px;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.admin-form {
+  display: grid;
+  gap: 14px;
+}
+.admin-form h3 {
+  margin: 0 0 4px;
+}
+.admin-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.admin-form input,
+.admin-form select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 11px;
+}
+.options-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.admin-actions {
+  display: flex;
+  gap: 9px;
+}
+.question-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+.question-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #e7ecf3;
+  border-radius: 14px;
+}
+.question-list li > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+.question-list li span {
+  font-size: 0.8rem;
+  color: #758197;
+  text-transform: capitalize;
+}
+.question-actions {
+  display: flex;
+  gap: 7px;
+}
+.question-actions button {
+  padding: 9px 11px;
+  font-size: 0.84rem;
+}
+@media (max-width: 620px) {
+  .options-grid {
+    grid-template-columns: 1fr;
+  }
+  .question-list li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .admin-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

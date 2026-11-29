@@ -1,0 +1,71 @@
+.landing-page {
+  width: min(100% - 32px, 960px);
+  margin: 42px auto;
+}
+.landing-hero {
+  text-align: center;
+  padding: clamp(32px, 7vw, 64px) 22px;
+  background: linear-gradient(145deg, #fff, #f8fbff);
+  border: 1px solid #e5eaf2;
+  border-radius: 28px;
+  box-shadow: 0 14px 40px #18345d0c;
+}
+.landing-brain {
+  font-size: 52px;
+}
+.landing-hero h1 {
+  color: #173d88;
+}
+.landing-lead {
+  font-size: 1.1rem;
+  color: #5b677b;
+  max-width: 560px;
+  margin: 0 auto 24px;
+}
+.landing-cta {
+  display: inline-block;
+  padding: 13px 20px;
+  border-radius: 13px;
+  background: #2563eb;
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+}
+.landing-register {
+  color: #68758a;
+  margin-top: 22px;
+}
+.landing-register a {
+  color: #2563eb;
+  font-weight: 700;
+}
+.landing-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.landing-features article {
+  display: grid;
+  gap: 7px;
+  background: white;
+  border: 1px solid #e9eff8;
+  border-radius: 18px;
+  padding: 20px;
+}
+.landing-features span {
+  font-size: 1.5rem;
+}
+.landing-features p {
+  margin: 0;
+  color: #68758a;
+}
+@media (max-width: 650px) {
+  .landing-page {
+    width: calc(100% - 22px);
+    margin: 20px auto;
+  }
+  .landing-features {
+    grid-template-columns: 1fr;
+  }
+}

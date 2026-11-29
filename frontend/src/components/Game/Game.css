@@ -1,0 +1,109 @@
+.game {
+  max-width: 700px;
+  margin: 12px auto;
+}
+.game-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 700;
+  color: #617087;
+}
+.timer {
+  color: #b87916;
+}
+.timer.urgent {
+  color: #d94338;
+}
+.game-progress {
+  height: 7px;
+  background: #edf1f7;
+  border-radius: 99px;
+  overflow: hidden;
+  margin: 20px 0 30px;
+}
+.progress-fill {
+  display: block;
+  height: 100%;
+  background: #3a79ed;
+  transition: width 0.25s;
+}
+.progress-fill-10 {
+  width: 10%;
+}
+.progress-fill-20 {
+  width: 20%;
+}
+.progress-fill-30 {
+  width: 30%;
+}
+.progress-fill-40 {
+  width: 40%;
+}
+.progress-fill-50 {
+  width: 50%;
+}
+.progress-fill-60 {
+  width: 60%;
+}
+.progress-fill-70 {
+  width: 70%;
+}
+.progress-fill-80 {
+  width: 80%;
+}
+.progress-fill-90 {
+  width: 90%;
+}
+.progress-fill-100 {
+  width: 100%;
+}
+.game h2 {
+  font-size: 1.65rem;
+  line-height: 1.4;
+  margin: 10px 0 24px;
+}
+.answer-list {
+  display: grid;
+  gap: 10px;
+}
+.game-answer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  background: #f8faff;
+  border: 1px solid #dfe7f2;
+  color: #26364e;
+  padding: 14px;
+}
+.game-answer span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  background: #e5efff;
+  color: #2863c2;
+}
+.game-answer:hover,
+.game-answer.selected {
+  background: #edf4ff;
+  border-color: #8fb6f5;
+}
+.game-hint {
+  color: #7b8798;
+  font-size: 0.9rem;
+  text-align: center;
+  margin: 18px 0 0;
+}
+@media (max-width: 580px) {
+  .game-toolbar {
+    flex-wrap: wrap;
+  }
+  .game h2 {
+    font-size: 1.35rem;
+  }
+}

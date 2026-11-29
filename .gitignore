@@ -1,0 +1,23 @@
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Dependencias
+node_modules/
+
+# Archivos generados
+dist/
+coverage/
+
+# Datos locales
+backend/data/db.json
+backend/data/db.json.tmp
+
+# Logs
+*.log
+
+# Sistema operativo y editor
+.DS_Store
+Thumbs.db
+.vscode/
