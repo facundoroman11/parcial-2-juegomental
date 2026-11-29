@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:3000/api";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 export async function request(path, options = {}) {
   const token = localStorage.getItem("dm_token");
   const response = await fetch(API_URL + path, {

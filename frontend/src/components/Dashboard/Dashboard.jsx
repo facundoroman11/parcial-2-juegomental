@@ -1,3 +1,4 @@
+
 import React from "react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -5,53 +6,113 @@ import { request, post } from "../../services/api.js";
 import useToast from "../../hooks/useToast.js";
 import StatCard from "../StatCard/StatCard.jsx";
 import "./Dashboard.css";
-const titleCase = (t) =>
-  t.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+const titleCase = (text) =>
+  text.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
+
 export default function Dashboard() {
-  const [stats, setStats] = useState(null),
-    [questions, setQuestions] = useState([]),
-    [category, setCategory] = useState(""),
-    [amount, setAmount] = useState(5),
-    [loading, setLoading] = useState(true),
-    toast = useToast(),
-    navigate = useNavigate();
+  const [stats, setStats] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [category, setCategory] = useState("");
+  const [statsCategory, setStatsCategory] = useState("");
+  const [amount, setAmount] = useState(5);
+  const [activeGame, setActiveGame] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
+
+  const toast = useToast();
+  const navigate = useNavigate();
+
   useEffect(() => {
-    Promise.all([request("/stats"), request("/questions")])
-      .then(([s, q]) => {
-        setStats(s);
-        setQuestions(q.questions);
-        if (q.questions.length) setCategory(q.questions[0].category);
-      })
-      .catch((e) => toast(e.message))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+
+    async function loadDashboard() {
+      try {
+        const [statsData, questionsData, activeData] = await Promise.all([
+          request("/stats"),
+          request("/questions"),
+          request("/games/active"),
+        ]);
+
+        if (cancelled) return;
+
+        setStats(statsData);
+        setQuestions(questionsData.questions);
+        setActiveGame(activeData.game);
+
+        if (questionsData.questions.length) {
+          setCategory(questionsData.questions[0].category);
+        }
+      } catch (error) {
+        if (!cancelled) toast(error.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    loadDashboard();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
   async function start(e) {
     e.preventDefault();
+
+    if (starting || activeGame || !category) return;
+
+    setStarting(true);
+
     try {
-      const game = await request(
+      await request(
         "/games/start",
-        post({ category, amount: Number(amount) }),
+        post({ category, amount: Number(amount) })
       );
-      navigate("/app/game", { state: game });
+
+      navigate("/app/game");
     } catch (error) {
       toast(error.message);
+    } finally {
+      setStarting(false);
     }
   }
+
+  function resumeGame() {
+    navigate("/app/game");
+  }
+
   async function filterStats(e) {
+    const selectedCategory = e.target.value;
+
+    setStatsCategory(selectedCategory);
+
     try {
-      const c = e.target.value;
-      setStats(
-        await request(
-          "/stats" + (c ? "?category=" + encodeURIComponent(c) : ""),
-        ),
+      const data = await request(
+        "/stats" +
+          (selectedCategory
+            ? "?category=" + encodeURIComponent(selectedCategory)
+            : "")
       );
+
+      setStats(data);
     } catch (error) {
       toast(error.message);
     }
   }
-  const categories = [...new Set(questions.map((q) => q.category))];
-  if (loading)
-    return <div className="loading-page">Cargando tus estadísticas…</div>;
+
+  const categories = [
+    ...new Set(questions.map((question) => question.category)),
+  ];
+
+  if (loading) {
+    return (
+      <div className="loading-page">
+        Cargando tus estadísticas…
+      </div>
+    );
+  }
+
   return (
     <div className="dashboard">
       <section className="dashboard-heading">
@@ -59,18 +120,21 @@ export default function Dashboard() {
           <p className="eyebrow">TU PROGRESO</p>
           <h2>Tus estadísticas</h2>
         </div>
+
         <label>
           Rendimiento
-          <select onChange={filterStats}>
+          <select value={statsCategory} onChange={filterStats}>
             <option value="">Todas las categorías</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {titleCase(c)}
+
+            {categories.map((item) => (
+              <option key={item} value={item}>
+                {titleCase(item)}
               </option>
             ))}
           </select>
         </label>
       </section>
+
       <div className="stats-grid">
         {[
           [stats?.games ?? 0, "Partidas"],
@@ -82,34 +146,66 @@ export default function Dashboard() {
           <StatCard key={label} value={value} label={label} />
         ))}
       </div>
-      <section className="panel">
-        <p className="eyebrow">NUEVO DESAFÍO</p>
-        <h2>Comenzar partida</h2>
-        <form className="start-form" onSubmit={start}>
-          <label>
-            Categoría
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              required
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {titleCase(c)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Cantidad de preguntas
-            <select value={amount} onChange={(e) => setAmount(e.target.value)}>
-              <option value="5">5 preguntas</option>
-              <option value="10">10 preguntas</option>
-            </select>
-          </label>
-          <button disabled={!categories.length}>Empezar a jugar</button>
-        </form>
-      </section>
+
+      {activeGame ? (
+        <section className="panel">
+          <p className="eyebrow">PARTIDA EN CURSO</p>
+          <h2>¡Tenés una partida pendiente!</h2>
+
+          <p>Categoría: {titleCase(activeGame.category)}</p>
+
+          <p>
+            Pregunta {activeGame.currentIndex + 1} de{" "}
+            {activeGame.questions.length}
+          </p>
+
+          <button type="button" onClick={resumeGame}>
+            Continuar partida
+          </button>
+        </section>
+      ) : (
+        <section className="panel">
+          <p className="eyebrow">NUEVO DESAFÍO</p>
+          <h2>Comenzar partida</h2>
+
+          {categories.length > 0 ? (
+            <form className="start-form" onSubmit={start}>
+              <label>
+                Categoría
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  required
+                >
+                  {categories.map((item) => (
+                    <option key={item} value={item}>
+                      {titleCase(item)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Cantidad de preguntas
+                <select
+                  value={amount}
+                  onChange={(e) => setAmount(Number(e.target.value))}
+                >
+                  <option value={5}>5 preguntas</option>
+                  <option value={10}>10 preguntas</option>
+                </select>
+              </label>
+
+              <button type="submit" disabled={starting || !category}>
+                {starting ? "Iniciando..." : "Empezar a jugar"}
+              </button>
+            </form>
+          ) : (
+            <p>No hay preguntas disponibles para comenzar una partida.</p>
+          )}
+        </section>
+      )}
+
       <nav className="dashboard-links">
         <Link to="/app/history">Ver historial →</Link>
         <Link to="/app/ranking">Ver ranking →</Link>
