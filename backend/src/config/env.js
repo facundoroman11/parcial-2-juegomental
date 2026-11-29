@@ -9,7 +9,7 @@ export function isAllowedClientOrigin(origin) {
     return true;
   }
 
-  if (process.env.NODE_ENV !== 'development') {
+  if (process.env.NODE_ENV === 'production') {
     return false;
   }
 
@@ -27,3 +27,4 @@ export function isAllowedClientOrigin(origin) {
     return false;
   }
 }
+
