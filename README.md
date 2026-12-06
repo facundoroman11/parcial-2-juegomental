@@ -1,75 +1,6 @@
-# Desafío Mental — Parcial 2
+# Desafío Mental
 
-
-**Parcial II — Plataformas de Desarrollo**
-
-Desafío Mental es una aplicación web de preguntas y respuestas que permite a los usuarios poner a prueba sus conocimientos, competir mediante puntuaciones y consultar sus estadísticas de juego.
-
-El proyecto está desarrollado con **React** para el frontend y **Node.js + Express** para el backend, utilizando una API REST para la comunicación y persistencia de datos.
-
-## Integrantes
-
-- Facundo Román
-- Ignacio Paez
-- Nicolas Armento
-
-## Tecnologías utilizadas
-
-### Frontend
-- React 19
-- JavaScript
-- React Router
-- Vite
-- CSS
-
-### Backend
-- Node.js
-- Express
-- API REST
-- JSON para persistencia de datos
-- dotenv
-- CORS
-
-## Funcionalidades
-
-### Usuarios
-- Registro de nuevos usuarios.
-- Inicio y cierre de sesión.
-- Recuperación de sesión.
-- Protección de rutas privadas.
-
-### Juegos
-- Selección de categorías.
-- Preguntas con cuatro opciones de respuesta.
-- Temporizador por pregunta.
-- Validación de respuestas.
-- Cálculo de puntuación.
-- Seguimiento de rachas.
-- Visualización de resultados.
-- Posibilidad de abandonar una partida.
-- Continuación de partidas pendientes, incluso después de recargar la página.
-
-### Estadísticas e historial
-- Estadísticas generales del usuario.
-- Estadísticas por categoría.
-- Historial de partidas.
-- Consulta de resultados anteriores.
-- Ranking de jugadores.
-
-### Administración
-- Roles de usuario y administrador.
-- Acceso restringido al panel administrativo.
-- Crear, editar y eliminar preguntas.
-- Validación de permisos desde el backend.
-
-## Categorías
-
-- Fútbol argentino.
-- Liga española.
-- Premier League.
-- Fútbol internacional.
-
-Aplicación web de trivias desarrollada con React en el frontend y Node.js + Express en el backend. El frontend se comunica con la API mediante peticiones HTTP.
+Aplicación web de trivias de fútbol desarrollada como proyecto de **Plataformas de Desarrollo**. Permite registrarse, jugar partidas por categoría, consultar resultados, estadísticas e historial, ver el ranking y administrar preguntas.
 
 ## Integrantes
 
@@ -77,192 +8,66 @@ Aplicación web de trivias desarrollada con React en el frontend y Node.js + Exp
 - Ignacio Paez
 - Armento Nicolás
 
-## Requisitos
+## Tecnologías
 
-- Node.js y npm instalados.
-- Visual Studio Code (opcional, recomendado para editar el proyecto).
+- **Frontend:** React, React Router y Vite.
+- **Backend:** Node.js, Express y API REST.
+- **Base de datos:** MySQL con Prisma ORM.
+- **Autenticación:** JWT y sesiones persistidas en MySQL.
 
-
-## Estructura del proyecto
+## Estructura
 
 ```text
-
-parcial-2-juegomental/
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── hooks/
-│   │   ├── pages/
-│   │   ├── services/
-│   │   └── App.jsx
-│   ├── package.json
-│   └── .env.example
-│
+parcial-dos-programacion-grupal/
 ├── backend/
+│   ├── prisma/                 # Esquema, migraciones, semilla e importador legado
 │   ├── src/
 │   │   ├── config/
 │   │   ├── controllers/
+│   │   ├── lib/                 # Cliente Prisma
 │   │   ├── middleware/
 │   │   ├── models/
-│   │   ├── repositories/
+│   │   ├── repositories/        # Persistencia JSON anterior, no usada por la API actual
 │   │   ├── routes/
-│   │   ├── seeders/
 │   │   ├── services/
 │   │   ├── utils/
 │   │   └── validators/
-│   ├── data/
 │   ├── .env.example
-│   ├── package.json
 │   └── server.js
-│
-└── README.md
-
-parcial-dos-programacion-grupal/
-├── backend/    # API REST con Express y persistencia local en JSON
-└── frontend/   # Aplicación React con Vite
-
+└── frontend/
+    ├── src/
+    │   ├── components/          # Componentes agrupados por módulo
+    │   ├── context/
+    │   ├── hooks/
+    │   ├── pages/
+    │   └── services/
+    └── package.json
 ```
+
+## Requisitos previos
+
+- Node.js 20.19 o superior (o una versión compatible con Vite y Prisma).
+- npm.
+- Un servidor MySQL local, por ejemplo MySQL Server o el servicio MySQL de XAMPP.
+- MySQL Workbench es opcional: sirve para administrar la base, pero no reemplaza al servidor MySQL.
 
 ## Instalación y configuración
 
+### 1. Crear la base de datos
 
-### Requisitos previos
+Iniciá el servicio MySQL y creá una base vacía llamada `desafio_mental`. Desde Workbench podés ejecutar:
 
-- Node.js 20.19 o superior.
-- npm.
-- Git.
-
-### 1. Clonar el repositorio
-
-```bash
-git clone https://github.com/facundoroman11/parcial-2-juegomental.git
+```sql
+CREATE DATABASE desafio_mental
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
 ```
 
-Ingresar a la carpeta:
+Usá el usuario, contraseña, host y puerto con los que ese servidor MySQL acepta conexiones.
 
-```bash
-cd parcial-2-juegomental
-```
+### 2. Configurar e instalar el backend
 
-### 2. Configurar el backend
-
-Ingresar a la carpeta:
-
-```bash
-cd backend
-```
-
-Instalar las dependencias:
-
-```bash
-npm install
-```
-
-Crear un archivo `.env` a partir de `.env.example`.
-
-Configurar las siguientes variables:
-
-```env
-PORT=3000
-CLIENT_URL=http://localhost:5173
-
-ADMIN_USERNAME=admin
-ADMIN_EMAIL=admin@desafiomental.local
-ADMIN_PASSWORD=colocar-una-clave-segura
-```
-
-**Importante:** reemplazar la contraseña de ejemplo por una propia. No compartir ni subir el archivo `.env` al repositorio.
-
-Iniciar el servidor:
-
-```bash
-npm run dev
-```
-
-El backend estará disponible en:
-
-`http://localhost:3000`
-
-### 3. Configurar el frontend
-
-Abrir una segunda terminal y regresar a la carpeta principal del proyecto:
-
-```bash
-cd frontend
-```
-
-Instalar las dependencias:
-
-```bash
-npm install
-```
-
-Crear un archivo `.env` con la siguiente variable:
-
-```env
-VITE_API_URL=http://localhost:3000/api
-```
-
-Iniciar el frontend:
-
-```bash
-npm run dev
-```
-
-La aplicación estará disponible en:
-
-`http://localhost:5173`
-
-**Importante:** mantener abiertas las dos terminales mientras se utiliza la aplicación.
-
-## Roles del sistema
-
-**Usuario**
-- Registrarse e iniciar sesión.
-- Jugar partidas.
-- Consultar resultados.
-- Revisar estadísticas.
-- Consultar historial y ranking.
-
-**Administrador**
-- Acceder a todas las funcionalidades de usuario.
-- Ingresar al panel administrativo.
-- Administrar las preguntas del juego.
-
-El registro público crea cuentas con rol de usuario. La cuenta administrativa se configura mediante las variables de entorno del backend.
-
-## Arquitectura
-
-El proyecto utiliza una arquitectura cliente-servidor:
-
-- **Frontend:** presenta la interfaz y gestiona la navegación.
-- **Backend:** procesa las solicitudes y aplica las reglas de negocio.
-- **API REST:** permite la comunicación entre frontend y backend.
-- **Persistencia:** almacena usuarios, preguntas, sesiones y partidas en archivos JSON.
-
-## Compilación del frontend
-
-Para generar la versión de producción:
-
-```bash
-npm run build
-```
-
-Los archivos compilados se generan en la carpeta `frontend/dist`.
-
-## Repositorio
-
-[GitHub — Parcial 2: Desafío Mental](https://github.com/facundoroman11/parcial-2-juegomental)
-
-
-**Desafío Mental — Parcial II**
-
-Plataformas de Desarrollo.
-
-Abre una terminal en la carpeta del proyecto. En Windows PowerShell, instala y configura el backend:
+Desde la carpeta raíz del proyecto, abrí una terminal:
 
 ```powershell
 cd .\backend
@@ -270,51 +75,103 @@ Copy-Item .env.example .env
 npm install
 ```
 
-Abre `backend/.env` y configura el usuario y la contraseña del administrador. Cambia el valor de ejemplo `ADMIN_PASSWORD` por una clave propia antes de iniciar el servidor. El backend crea ese administrador al arrancar si todavía no existe uno.
+Editá `backend/.env` y configurá tus datos locales. Ejemplo:
 
-En otra terminal, instala el frontend:
+```env
+PORT=3000
+CLIENT_URL=http://localhost:5173
+ADMIN_USERNAME=admin
+ADMIN_EMAIL=admin@desafiomental.local
+ADMIN_PASSWORD=una-clave-segura
+DATABASE_URL="mysql://root:TU_CONTRASEÑA@localhost:3306/desafio_mental"
+DB_CONNECTION_LIMIT=5
+JWT_SECRET=un-secreto-aleatorio-de-al-menos-32-caracteres
+```
+
+Reemplazá los valores de ejemplo. `DATABASE_URL` debe coincidir con tus credenciales de MySQL. Si la contraseña contiene caracteres especiales como `@`, `#`, `/` o `:`, codificalos para usarlos dentro de la URL. No compartas ni subas `backend/.env` al repositorio.
+
+Generá el cliente de Prisma, aplicá las migraciones y cargá los datos iniciales:
+
+```powershell
+npm run db:generate
+npm run db:deploy
+npm run db:seed
+```
+
+La semilla carga el administrador configurado y 60 preguntas en cuatro categorías. Es idempotente: se puede volver a ejecutar sin duplicar las preguntas iniciales. Si ya existe un administrador, la semilla no cambia su contraseña; para usar otra clave, gestioná esa cuenta en la base o crea un administrador nuevo según corresponda.
+
+### 3. Instalar el frontend
+
+Abrí una **segunda terminal** en la carpeta raíz del proyecto:
 
 ```powershell
 cd .\frontend
 npm install
 ```
 
-No hace falta crear un archivo `.env` para el frontend: la URL de la API está configurada en `frontend/src/services/api.js` y apunta a `http://localhost:3000/api`.
+El frontend usa por defecto `http://localhost:3000/api`. Si necesitás cambiar la dirección, creá `frontend/.env` con:
+
+```env
+VITE_API_URL=http://localhost:3000/api
+```
 
 ## Ejecutar en local
 
-Inicia primero el backend desde la carpeta `backend`:
+En la primera terminal, desde `backend/`, iniciá la API:
 
 ```powershell
 npm run dev
 ```
 
-Deja esa terminal abierta. En una segunda terminal, inicia el frontend desde la carpeta `frontend`:
+Dejá esa terminal abierta. En la segunda, desde `frontend/`, iniciá Vite:
 
 ```powershell
 npm run dev
 ```
 
-Abre en el navegador la dirección que muestra Vite, normalmente:
+Abrí en el navegador la URL que informa Vite, normalmente <http://localhost:5173>.
 
-- Frontend: <http://localhost:5173>
 - API: <http://localhost:3000/api>
-- Estado del backend: <http://localhost:3000/api/health>
+- Estado de la API: <http://localhost:3000/api/health>
 
-Para detener cada servidor, usa `Ctrl + C` en su terminal.
+Para detener los servidores, usá `Ctrl + C` en cada terminal.
+
+## Comandos útiles del backend
+
+Ejecutalos desde `backend/`:
+
+| Comando | Uso |
+| --- | --- |
+| `npm run dev` | Iniciar Express en modo desarrollo. |
+| `npm run db:generate` | Generar el cliente de Prisma. |
+| `npm run db:validate` | Validar `prisma/schema.prisma`. |
+| `npm run db:deploy` | Aplicar migraciones pendientes sin reiniciar la base. |
+| `npm run db:seed` | Cargar o completar administrador, categorías y preguntas iniciales. |
+| `npm run db:studio` | Abrir Prisma Studio para inspeccionar los datos. |
+| `npm run db:migrate` | Crear una migración durante el desarrollo del esquema. |
+
+## Funcionalidades principales
+
+- Registro, inicio y cierre de sesión.
+- Rutas protegidas y permisos por rol.
+- Partidas cronometradas por categoría, con posibilidad de continuar o abandonar.
+- Historial, resultados, estadísticas y ranking.
+- Administración de preguntas con cuatro opciones y una respuesta correcta.
+- Validación de datos y manejo centralizado de errores en la API.
+- Persistencia relacional en MySQL mediante Prisma.
 
 ## Compilar el frontend
 
-Para generar la versión de producción del frontend:
+Desde `frontend/`:
 
 ```powershell
-cd .\frontend
 npm run build
 ```
 
-## Datos locales
+Los archivos de producción se generan en `frontend/dist/`.
 
-El backend guarda los datos de la aplicación en `backend/data/db.json`. Las preguntas iniciales están en `backend/src/seeders/`. La carpeta `backend/src/models/` define las estructuras de las entidades utilizadas por los servicios.
+## Datos y seguridad
 
-No compartas `backend/.env`: contiene credenciales locales. Si necesitas comenzar con una base limpia, haz una copia de seguridad de `backend/data/db.json` antes de modificarlo.
+La API actual lee y escribe en MySQL. `backend/data/db.json`, si existe de versiones anteriores, no es la base de datos activa de la aplicación. El backend incluye un importador opcional para esos datos heredados; debe revisarse antes de usarlo, especialmente si MySQL ya contiene registros.
 
+Los archivos `.env` contienen contraseñas y secretos locales: no deben subirse a Git ni compartirse. Para configurar otro equipo, cada integrante debe crear su propio `.env` a partir de `.env.example`.
