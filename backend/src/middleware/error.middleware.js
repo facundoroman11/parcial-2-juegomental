@@ -5,14 +5,20 @@ export function notFoundHandler(req, res, next) {
 }
 
 export function errorHandler(error, req, res, next) {
-  const statusCode = error.statusCode || 500;
-  const message = error.isOperational
-    ? error.message
-    : 'Ocurrió un error interno del servidor.';
+  let statusCode = error.statusCode || 500;
+  let message = error.isOperational ? error.message : 'Ocurrió un error interno del servidor.';
 
-  if (statusCode >= 500) {
-    console.error(error);
+  if (error.code === 'P2002') {
+    statusCode = 409;
+    message = 'Ya existe un registro con esos datos.';
+  } else if (error.code === 'P2025') {
+    statusCode = 404;
+    message = 'No encontramos el recurso solicitado.';
+  } else if (error.code === 'P2003') {
+    statusCode = 409;
+    message = 'No se puede completar la acción porque el registro está relacionado con otros datos.';
   }
 
+  if (statusCode >= 500) console.error(error);
   res.status(statusCode).json({ error: message });
 }

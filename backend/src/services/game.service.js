@@ -1,283 +1,176 @@
-
-import { randomBytes } from 'node:crypto';
-import {
-  readDatabase,
-  updateDatabase
-} from '../repositories/database.repository.js';
+import { prisma } from '../lib/prisma.js';
 import AppError from '../utils/AppError.js';
-import { createGame } from '../models/game.model.js';
-import { createGameResult } from '../models/gameResult.model.js';
+import { mapGame } from './stats.service.js';
 
-const QUESTION_TIME = 15;
+const QUESTION_TIME_SECONDS = 15;
+const gameInclude = {
+  questions: {
+    orderBy: { position: 'asc' },
+    include: { options: { orderBy: { position: 'asc' } } }
+  }
+};
 
-function getPublicQuestions(database, questionIds) {
-  return questionIds.map((id) => {
-    const question = database.questions.find((item) => item.id === id);
-
-    if (!question) {
-      throw new AppError(404, 'Una pregunta de la partida ya no existe.');
-    }
-
-    const { correctIndex, ...publicQuestion } = question;
-    return publicQuestion;
-  });
+function mapPublicQuestion(item) {
+  return {
+    id: item.questionId,
+    category: item.categorySnapshot,
+    question: item.promptSnapshot,
+    points: item.pointsSnapshot,
+    options: item.options.map((option) => option.textSnapshot)
+  };
 }
 
-export async function startGame(userId, category, amountInput) {
-  const amount = Number(amountInput);
+function mapActiveGame(game) {
+  return {
+    gameId: game.id,
+    category: game.category.slug,
+    questions: game.questions.map(mapPublicQuestion),
+    currentIndex: game.currentIndex,
+    answers: game.questions.map((question) => ({ selectedIndex: question.selectedOptionPosition ?? -1 })).slice(0, game.currentIndex),
+    questionExpiresAt: game.questionExpiresAt?.getTime() ?? null
+  };
+}
 
-  if (typeof category !== 'string' || ![5, 10].includes(amount)) {
+function shuffled(items) {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
+export async function startGame(userId, categorySlug, amountInput) {
+  const amount = Number(amountInput);
+  if (typeof categorySlug !== 'string' || ![5, 10].includes(amount)) {
     throw new AppError(400, 'Elegí una categoría y 5 o 10 preguntas.');
   }
 
-  return updateDatabase((database) => {
-    const existingGame = database.games.find(
-      (game) => game.userId === userId
-    );
-
+  return prisma.$transaction(async (tx) => {
+    const existingGame = await tx.game.findFirst({ where: { userId, status: 'ACTIVE' }, select: { id: true } });
     if (existingGame) {
-      throw new AppError(
-        409,
-        'Ya tenés una partida activa. Debés continuarla o abandonarla antes de comenzar otra.'
-      );
+      throw new AppError(409, 'Ya tenés una partida activa. Debés continuarla o abandonarla antes de comenzar otra.');
     }
 
-    const availableQuestions = database.questions
-      .filter((question) => question.category === category)
-      .sort(() => Math.random() - 0.5)
-      .slice(0, amount);
+    const category = await tx.category.findUnique({ where: { slug: categorySlug } });
+    if (!category || !category.isActive) throw new AppError(400, 'Seleccioná una categoría válida.');
 
-    if (availableQuestions.length < amount) {
-      throw new AppError(
-        400,
-        'No hay preguntas suficientes en esa categoría.'
-      );
-    }
-
-    const game = createGame({
-      id: randomBytes(12).toString('hex'),
-      userId,
-      category,
-      questionIds: availableQuestions.map((question) => question.id)
+    const available = await tx.question.findMany({
+      where: { categoryId: category.id, archivedAt: null },
+      include: { options: { orderBy: { position: 'asc' } } }
     });
+    const selected = shuffled(available).slice(0, amount);
+    if (selected.length < amount) throw new AppError(400, 'No hay preguntas suficientes en esa categoría.');
 
-    database.games.push(game);
-
-    return {
-      gameId: game.id,
-      category: game.category,
-      questions: getPublicQuestions(database, game.questionIds),
-      currentIndex: game.currentIndex,
-      answers: game.answers,
-      questionExpiresAt: game.questionExpiresAt
-    };
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + QUESTION_TIME_SECONDS * 1000);
+    const game = await tx.game.create({
+      data: {
+        userId, categoryId: category.id, usernameSnapshot: (await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { username: true } })).username,
+        categoryNameSnapshot: category.name, totalQuestions: amount,
+        startedAt: now, questionExpiresAt: expiresAt,
+        questions: { create: selected.map((question, position) => ({
+          questionId: question.id, position, promptSnapshot: question.prompt,
+          categorySnapshot: category.slug, correctIndexSnapshot: question.options.findIndex((option) => option.isCorrect),
+          pointsSnapshot: question.points,
+          options: { create: question.options.map((option) => ({ textSnapshot: option.text, position: option.position, wasCorrect: option.isCorrect })) }
+        })) }
+      }, include: { ...gameInclude, category: true }
+    });
+    return mapActiveGame(game);
   });
 }
 
 export async function getActiveGame(userId) {
-  const database = await readDatabase();
-
-  const game = database.games
-    .filter((item) => item.userId === userId)
-    .sort((a, b) => b.started - a.started)[0];
-
-  if (!game) return null;
-
-  return {
-    gameId: game.id,
-    category: game.category,
-    questions: getPublicQuestions(database, game.questionIds),
-    currentIndex: game.currentIndex ?? 0,
-    answers: game.answers ?? [],
-    questionExpiresAt:
-      game.questionExpiresAt ??
-      game.started + QUESTION_TIME * 1000
-  };
+  const game = await prisma.game.findFirst({
+    where: { userId, status: 'ACTIVE' }, orderBy: { startedAt: 'desc' },
+    include: { ...gameInclude, category: true }
+  });
+  return game ? mapActiveGame(game) : null;
 }
 
-export async function submitGameAnswer(
-  gameId,
-  user,
-  questionIndex,
-  selectedIndex
-) {
-  if (
-    !Number.isInteger(questionIndex) ||
-    !Number.isInteger(selectedIndex)
-  ) {
+export async function submitGameAnswer(gameId, user, questionIndex, selectedIndex) {
+  if (!Number.isInteger(questionIndex) || !Number.isInteger(selectedIndex)) {
     throw new AppError(400, 'La respuesta enviada no es válida.');
   }
 
-  return updateDatabase((database) => {
-    const game = database.games.find(
-      (item) => item.id === gameId && item.userId === user.id
-    );
+  return prisma.$transaction(async (tx) => {
+    const game = await tx.game.findFirst({ where: { id: gameId, userId: user.id, status: 'ACTIVE' }, include: gameInclude });
+    if (!game) throw new AppError(404, 'Partida no encontrada.');
+    const currentIndex = game.currentIndex;
+    if (questionIndex !== currentIndex) throw new AppError(409, 'La pregunta ya fue respondida o no corresponde al turno actual.');
+    if (currentIndex >= game.totalQuestions) throw new AppError(409, 'La partida ya fue completada.');
 
-    if (!game) {
-      throw new AppError(404, 'Partida no encontrada.');
-    }
+    const question = game.questions[currentIndex];
+    if (!question) throw new AppError(404, 'La pregunta de esta partida ya no existe.');
+    if (selectedIndex < -1 || selectedIndex >= question.options.length) throw new AppError(400, 'La opción seleccionada no es válida.');
 
-    const currentIndex = game.currentIndex ?? 0;
+    const now = new Date();
+    const finalSelection = game.questionExpiresAt && now >= game.questionExpiresAt ? -1 : selectedIndex;
+    const isCorrect = finalSelection === question.correctIndexSnapshot;
+    const prior = game.questions.slice(0, currentIndex);
+    let streak = 0;
+    for (let index = prior.length - 1; index >= 0 && prior[index].isCorrect; index -= 1) streak += 1;
+    streak = isCorrect ? streak + 1 : 0;
+    const nextIndex = currentIndex + 1;
+    const nextExpiry = nextIndex < game.totalQuestions ? new Date(now.getTime() + QUESTION_TIME_SECONDS * 1000) : null;
 
-    if (questionIndex !== currentIndex) {
-      throw new AppError(
-        409,
-        'La pregunta ya fue respondida o no corresponde al turno actual.'
-      );
-    }
-
-    if (currentIndex >= game.questionIds.length) {
-      throw new AppError(409, 'La partida ya fue completada.');
-    }
-
-    const question = database.questions.find(
-      (item) => item.id === game.questionIds[currentIndex]
-    );
-
-    if (!question) {
-      throw new AppError(
-        404,
-        'La pregunta de esta partida ya no existe.'
-      );
-    }
-
-    if (
-      selectedIndex < -1 ||
-      selectedIndex >= question.options.length
-    ) {
-      throw new AppError(400, 'La opción seleccionada no es válida.');
-    }
-
-    const now = Date.now();
-    const expiresAt =
-      game.questionExpiresAt ??
-      game.started + QUESTION_TIME * 1000;
-
-    const finalSelection = now >= expiresAt ? -1 : selectedIndex;
-
-    game.answers = game.answers ?? [];
-    game.answers.push({ selectedIndex: finalSelection });
-    game.currentIndex = currentIndex + 1;
-    game.updatedAt = now;
-
-    const completed = game.currentIndex >= game.questionIds.length;
-
-    game.questionExpiresAt = completed
-      ? null
-      : now + QUESTION_TIME * 1000;
-
+    await tx.gameQuestion.update({
+      where: { id: question.id },
+      data: {
+        selectedOptionPosition: finalSelection >= 0 ? finalSelection : null,
+        isCorrect, pointsEarned: isCorrect ? question.pointsSnapshot : 0, answeredAt: now
+      }
+    });
+    const updated = await tx.game.update({
+      where: { id: game.id },
+      data: {
+        currentIndex: nextIndex,
+        correctAnswers: { increment: isCorrect ? 1 : 0 },
+        score: { increment: isCorrect ? question.pointsSnapshot : 0 },
+        bestStreak: Math.max(game.bestStreak, streak),
+        questionExpiresAt: nextExpiry
+      }, include: gameInclude
+    });
     return {
-      currentIndex: game.currentIndex,
-      answers: game.answers,
-      questionExpiresAt: game.questionExpiresAt,
-      completed
+      currentIndex: updated.currentIndex,
+      answers: updated.questions.slice(0, updated.currentIndex).map((item) => ({ selectedIndex: item.selectedOptionPosition ?? -1 })),
+      questionExpiresAt: updated.questionExpiresAt?.getTime() ?? null,
+      completed: updated.currentIndex >= updated.totalQuestions
     };
   });
 }
 
 export async function finishGame(gameId, user, abandoned = false) {
-  if (typeof abandoned !== 'boolean') {
-    throw new AppError(400, 'El estado de finalización no es válido.');
-  }
+  if (typeof abandoned !== 'boolean') throw new AppError(400, 'El estado de finalización no es válido.');
 
-  return updateDatabase((database) => {
-    const game = database.games.find(
-      (item) => item.id === gameId && item.userId === user.id
-    );
+  return prisma.$transaction(async (tx) => {
+    const game = await tx.game.findFirst({ where: { id: gameId, userId: user.id, status: 'ACTIVE' }, include: { ...gameInclude, category: true } });
+    if (!game) throw new AppError(404, 'Partida no encontrada.');
+    if (!abandoned && game.currentIndex !== game.totalQuestions) throw new AppError(400, 'Todavía quedan preguntas por responder.');
 
-    if (!game) {
-      throw new AppError(404, 'Partida no encontrada.');
-    }
-
-    const answers = game.answers ?? [];
-
-    if (!abandoned && answers.length !== game.questionIds.length) {
-      throw new AppError(
-        400,
-        'Todavía quedan preguntas por responder.'
-      );
-    }
-
-    let streak = 0;
-    let bestStreak = 0;
-    let correct = 0;
-    let score = 0;
-
-    const savedAnswers = game.questionIds.map((questionId, index) => {
-      const question = database.questions.find(
-        (item) => item.id === questionId
-      );
-
-      if (!question) {
-        throw new AppError(
-          404,
-          'Una pregunta de la partida ya no existe.'
-        );
-      }
-
-      const submittedAnswer = answers[index] || {};
-      const selectedIndex = Number.isInteger(
-        submittedAnswer.selectedIndex
-      )
-        ? submittedAnswer.selectedIndex
-        : -1;
-
-      const isCorrect = selectedIndex === question.correctIndex;
-
-      if (isCorrect) {
-        correct += 1;
-        streak += 1;
-        bestStreak = Math.max(bestStreak, streak);
-        score += question.points || 10;
-      } else {
-        streak = 0;
-      }
-
-      return {
-        questionId,
-        correct: isCorrect,
-        selectedIndex,
-        points: isCorrect ? (question.points || 10) : 0
-      };
+    const now = new Date();
+    const duration = Math.max(1, Math.round((now.getTime() - game.startedAt.getTime()) / 1000));
+    const updated = await tx.game.update({
+      where: { id: game.id },
+      data: {
+        status: abandoned ? 'ABANDONED' : 'COMPLETED',
+        finishedAt: now, durationSeconds: duration, questionExpiresAt: null
+      }, include: { ...gameInclude, category: true }
     });
-
-    const result = createGameResult({
-      id: game.id,
-      userId: user.id,
-      username: user.username,
-      category: game.category,
-      total: game.questionIds.length,
-      correct,
-      incorrect: game.questionIds.length - correct,
-      score,
-      bestStreak,
-      duration: Math.max(
-        1,
-        Math.round((Date.now() - game.started) / 1000)
-      ),
-      finishedAt: Date.now(),
-      status: abandoned ? 'abandoned' : 'completed',
-      answers: savedAnswers
-    });
-
-    database.games = database.games.filter(
-      (item) => item.id !== game.id
-    );
-
-    database.results.push(result);
-
-    return result;
+    return mapGame(updated);
   });
 }
 
 export async function listUserGames(userId, category, status) {
-  const database = await readDatabase();
-
-  return database.results
-    .filter((game) => game.userId === userId)
-    .filter((game) => !category || game.category === category)
-    .filter((game) => !status || game.status === status)
-    .sort(
-      (first, second) => second.finishedAt - first.finishedAt
-    );
+  const allowedStatuses = { completed: 'COMPLETED', abandoned: 'ABANDONED' };
+  const normalizedStatus = typeof status === 'string' ? allowedStatuses[status.toLowerCase()] : undefined;
+  const games = await prisma.game.findMany({
+    where: {
+      userId,
+      ...(normalizedStatus ? { status: normalizedStatus } : { status: { in: ['COMPLETED', 'ABANDONED'] } }),
+      ...(category ? { category: { slug: category } } : {})
+    }, orderBy: { finishedAt: 'desc' }, include: { ...gameInclude, category: true }
+  });
+  return games.map(mapGame);
 }

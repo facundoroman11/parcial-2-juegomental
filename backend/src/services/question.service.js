@@ -1,70 +1,78 @@
-
-import { randomBytes } from 'node:crypto';
-import {
-  readDatabase,
-  updateDatabase
-} from '../repositories/database.repository.js';
+import { prisma } from '../lib/prisma.js';
 import AppError from '../utils/AppError.js';
-import { createQuestion as createQuestionModel } from '../models/question.model.js';
 
-function removeCorrectAnswer(question) {
-  const { correctIndex, ...publicQuestion } = question;
-  return publicQuestion;
+function mapQuestion(question, includeAnswer = false) {
+  const options = [...question.options].sort((a, b) => a.position - b.position);
+  const result = {
+    id: question.id,
+    category: question.category.slug,
+    question: question.prompt,
+    points: question.points,
+    options: options.map((option) => option.text)
+  };
+  if (includeAnswer) result.correctIndex = options.findIndex((option) => option.isCorrect);
+  return result;
 }
 
-export async function listPublicQuestions(category) {
-  const database = await readDatabase();
+const questionInclude = { category: true, options: { orderBy: { position: 'asc' } } };
 
-  return database.questions
-    .filter((question) => !category || question.category === category)
-    .map(removeCorrectAnswer);
+export async function listPublicQuestions(category) {
+  const rows = await prisma.question.findMany({
+    where: { archivedAt: null, ...(category ? { category: { slug: category, isActive: true } } : {}) },
+    include: questionInclude,
+    orderBy: [{ category: { name: 'asc' } }, { createdAt: 'asc' }]
+  });
+  return rows.map((question) => mapQuestion(question));
 }
 
 export async function listAdminQuestions() {
-  const database = await readDatabase();
-  return database.questions;
+  const rows = await prisma.question.findMany({
+    where: { archivedAt: null }, include: questionInclude,
+    orderBy: [{ category: { name: 'asc' } }, { createdAt: 'asc' }]
+  });
+  return rows.map((question) => mapQuestion(question, true));
 }
 
 export async function createQuestion(input) {
-  const question = createQuestionModel({
-    ...input,
-    id: Date.now() + Number.parseInt(randomBytes(2).toString('hex'), 16)
+  const category = await prisma.category.findUnique({ where: { slug: input.category } });
+  if (!category || !category.isActive) throw new AppError(400, 'Seleccioná una categoría válida.');
+  const created = await prisma.question.create({
+    data: {
+      categoryId: category.id, prompt: input.question, points: input.points || 10,
+      options: { create: input.options.map((text, position) => ({ text, position, isCorrect: position === input.correctIndex })) }
+    }, include: questionInclude
   });
-
-  return updateDatabase((database) => {
-    database.questions.push(question);
-    return question;
-  });
+  return mapQuestion(created, true);
 }
 
 export async function updateQuestion(id, input) {
-  return updateDatabase((database) => {
-    const question = database.questions.find(
-      (item) => String(item.id) === id
-    );
-
-    if (!question) {
-      throw new AppError(404, 'Pregunta no encontrada.');
-    }
-
-    Object.assign(question, input, {
-      points: input.points || 10
+  const category = await prisma.category.findUnique({ where: { slug: input.category } });
+  if (!category || !category.isActive) throw new AppError(400, 'Seleccioná una categoría válida.');
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.question.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+    if (!existing) throw new AppError(404, 'Pregunta no encontrada.');
+    await tx.option.deleteMany({ where: { questionId: id } });
+    const updated = await tx.question.update({
+      where: { id },
+      data: {
+        categoryId: category.id, prompt: input.question, points: input.points || 10,
+        options: { create: input.options.map((text, position) => ({ text, position, isCorrect: position === input.correctIndex })) }
+      }, include: questionInclude
     });
-
-    return question;
+    return mapQuestion(updated, true);
   });
 }
 
 export async function deleteQuestion(id) {
-  return updateDatabase((database) => {
-    const questionsBeforeDelete = database.questions.length;
-
-    database.questions = database.questions.filter(
-      (item) => String(item.id) !== id
-    );
-
-    if (database.questions.length === questionsBeforeDelete) {
-      throw new AppError(404, 'Pregunta no encontrada.');
+  return prisma.$transaction(async (tx) => {
+    const question = await tx.question.findFirst({ where: { id, archivedAt: null }, select: { id: true } });
+    if (!question) throw new AppError(404, 'Pregunta no encontrada.');
+    const wasPlayed = await tx.gameQuestion.count({ where: { questionId: id } });
+    if (wasPlayed) {
+      await tx.question.update({ where: { id }, data: { archivedAt: new Date() } });
+      return { archived: true };
     }
+    await tx.question.delete({ where: { id } });
+    return { archived: false };
   });
 }

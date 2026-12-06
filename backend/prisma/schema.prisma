@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum GameStatus {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+}
+
+model User {
+  id           String        @id @default(cuid()) @db.VarChar(36)
+  username     String        @unique @db.VarChar(16)
+  email        String        @unique @db.VarChar(254)
+  passwordHash String        @db.VarChar(128)
+  passwordSalt String        @db.VarChar(64)
+  role         UserRole      @default(USER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  games        Game[]
+  sessions     AuthSession[]
+
+  @@map("users")
+}
+
+model AuthSession {
+  id        String    @id @default(cuid()) @db.VarChar(36)
+  jwtId     String    @unique @db.VarChar(64)
+  userId    String    @db.VarChar(36)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("auth_sessions")
+}
+
+model Category {
+  id        String     @id @default(cuid()) @db.VarChar(36)
+  slug      String     @unique @db.VarChar(64)
+  name      String     @db.VarChar(100)
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  questions Question[]
+  games     Game[]
+
+  @@map("categories")
+}
+
+model Question {
+  id            String         @id @default(cuid()) @db.VarChar(36)
+  seedKey       String?        @unique @db.VarChar(100)
+  categoryId    String         @db.VarChar(36)
+  prompt        String         @db.Text
+  points        Int            @default(10)
+  archivedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  options       Option[]
+  gameQuestions GameQuestion[]
+
+  @@index([categoryId, archivedAt])
+  @@map("questions")
+}
+
+model Option {
+  id         String   @id @default(cuid()) @db.VarChar(36)
+  questionId String   @db.VarChar(36)
+  text       String   @db.Text
+  position   Int
+  isCorrect  Boolean  @default(false)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, position])
+  @@map("options")
+}
+
+model Game {
+  id                   String         @id @default(cuid()) @db.VarChar(36)
+  userId               String         @db.VarChar(36)
+  categoryId           String         @db.VarChar(36)
+  usernameSnapshot     String         @db.VarChar(16)
+  categoryNameSnapshot String         @db.VarChar(100)
+  status               GameStatus     @default(ACTIVE)
+  totalQuestions       Int
+  currentIndex         Int            @default(0)
+  correctAnswers       Int            @default(0)
+  score                Int            @default(0)
+  bestStreak           Int            @default(0)
+  durationSeconds      Int?
+  startedAt            DateTime       @default(now())
+  questionExpiresAt    DateTime?
+  finishedAt           DateTime?
+  user                 User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  category             Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  questions            GameQuestion[]
+
+  @@index([userId, status, startedAt])
+  @@index([status, score, durationSeconds])
+  @@map("games")
+}
+
+model GameQuestion {
+  id                     String               @id @default(cuid()) @db.VarChar(36)
+  gameId                 String               @db.VarChar(36)
+  questionId             String               @db.VarChar(36)
+  position               Int
+  promptSnapshot         String               @db.Text
+  categorySnapshot       String               @db.VarChar(64)
+  correctIndexSnapshot   Int
+  pointsSnapshot         Int
+  selectedOptionPosition Int?
+  isCorrect              Boolean?
+  pointsEarned           Int                  @default(0)
+  answeredAt             DateTime?
+  game                   Game                 @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  question               Question             @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  options                GameQuestionOption[]
+
+  @@unique([gameId, position])
+  @@index([questionId])
+  @@map("game_questions")
+}
+
+model GameQuestionOption {
+  id             String       @id @default(cuid()) @db.VarChar(36)
+  gameQuestionId String       @db.VarChar(36)
+  textSnapshot   String       @db.Text
+  position       Int
+  wasCorrect     Boolean
+  gameQuestion   GameQuestion @relation(fields: [gameQuestionId], references: [id], onDelete: Cascade)
+
+  @@unique([gameQuestionId, position])
+  @@map("game_question_options")
+}
